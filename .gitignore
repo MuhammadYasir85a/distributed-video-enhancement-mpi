@@ -199,6 +199,20 @@ cython_debug/
 #   Learn more at https://abstra.io/docs
 .abstra/
 
+# Local video inputs, generated output, and experiment working files
+/data/input/*
+!/data/input/.gitkeep
+/data/samples/*
+!/data/samples/.gitkeep
+/output/*
+!/output/.gitkeep
+/segments/
+/results/benchmarks/tmp/
+/results/benchmarks/*.tmp
+/.tmp/
+.env.*
+!.env.example
+
 # Visual Studio Code
 #   Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore that
 #   can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
