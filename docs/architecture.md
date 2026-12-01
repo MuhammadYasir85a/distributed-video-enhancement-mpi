@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 1 implements video inspection. The workflows below define the design for later phases.
+Phase 1 implements video inspection. Phase 2 implements the whole-video sequential baseline with shared FFmpeg encoding settings. The coordinator, worker, and segment workflows below describe the later design.
 
 ## Coordinator and workers
 
@@ -22,7 +22,7 @@ The coordinator will supply the ordered task IDs and worker IDs. Static block an
 
 Record sequential and parallel end-to-end wall time from before inspection and segmentation through completed reconstruction and validation. For the parallel run, measure externally so MPI startup and shutdown are included. Exclude benchmark report generation from the timed run. Record segment processing times, worker busy and idle time, scheduling overhead, and load imbalance within that boundary. Document the exact definitions when the benchmark harness is implemented.
 
-The Phase 2 whole-video run will establish a sequential transcoding baseline. For later speedup measurements, add an equivalent-work sequential run that uses the same segment manifest, encoding settings, reconstruction, and validation as MPI.
+The Phase 2 whole-video baseline reports FFmpeg transcoding wall time separately from end-to-end time. The latter includes inspection, setup, encoding, metadata checks, full output decoding, and publication. For later speedup measurements, add an equivalent-work sequential run that uses the same segment manifest, encoding settings, reconstruction, and validation as MPI.
 
 Use `p` for worker processes. Under MPI the total rank count is `p + 1` with a dedicated coordinator. Speedup is `S(p) = T_serial / T_parallel(p)` and efficiency is `E(p) = S(p) / p`. Record the total rank count as well, so the coordinator's resource use is visible.
 

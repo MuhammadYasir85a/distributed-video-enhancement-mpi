@@ -4,7 +4,7 @@ Video transcoding can be CPU-intensive. Splitting a video into smaller jobs lets
 
 ## Current status
 
-Phase 1 provides a local environment check, an FFprobe-backed metadata inspection module, a CLI with text and JSON output, and deterministic parser tests. The sequential transcoding baseline, segmentation, merging, MPI execution, scheduling, and benchmarking are planned in later phases.
+Phase 1 provides environment checks and FFprobe-backed video inspection. Phase 2 adds a whole-video sequential transcoding baseline with output validation and a JSON timing report. Segmentation, merging, MPI execution, scheduling, and automated benchmarking are planned in later phases.
 
 ## Planned architecture
 
@@ -49,10 +49,24 @@ python scripts/inspect_video.py --json "data/input/benchmark.mp4"
 
 JSON reports the absolute input path and exact frame rates as strings, such as `"30000/1001"`. Unavailable fields are `null`, including frame count when FFprobe supplies no usable `nb_frames` value. MB uses 1,000,000 bytes. Width, height, and video metadata refer to the first non-cover video stream. Audio details refer to the first audio stream, and the stream count includes all audio streams. The CLI sends inspection errors to stderr and returns status 1. Argument errors return status 2.
 
+## Run the sequential baseline
+
+Use an FFmpeg build with `libx264` support. The environment check reports whether this encoder is available.
+
+```sh
+python -m src.sequential data/input/benchmark.mp4 output/benchmark-720p.mp4 \
+    --height 720 --preset veryfast --crf 23 --threads 2 \
+    --report output/benchmark-720p.json
+```
+
+These are the default encoding settings. The transcoder scales to the selected even height and derives an even width while preserving display aspect ratio. It preserves video frame timing, encodes H.264 with `yuv420p`, and converts all audio streams to AAC at 128 kbps per stream. Thread settings apply per FFmpeg stage or stream, so one sequential process can use multiple CPU threads. Output and report paths must be new files.
+
+The CLI checks output metadata and decodes the full output before publishing it. The JSON report includes the settings, input and output metadata, FFmpeg version, transcoding wall time, and end-to-end wall time. End-to-end time includes input inspection, setup, encoding, validation, and output publication. Tool version discovery and JSON reporting are outside the timed interval. Use this whole-video result to establish baseline behavior. The later scheduling comparison will use equivalent sequential and MPI segment workloads.
+
 ## Test
 
 ```sh
 python -m pytest -q
 ```
 
-The unit tests mock FFprobe and use tiny temporary input files, so they can run without a downloaded video or FFmpeg.
+The metadata unit tests mock FFprobe. The sequential integration tests generate a small clip and skip when FFmpeg, FFprobe, or `libx264` is unavailable.
