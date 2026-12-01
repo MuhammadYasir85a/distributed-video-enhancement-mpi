@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 1 implements video inspection. Phase 2 implements the whole-video sequential baseline with shared FFmpeg encoding settings. The coordinator, worker, and segment workflows below describe the later design.
+Phase 1 implements video inspection. Phase 2 implements the whole-video sequential baseline with shared FFmpeg encoding settings. Phase 3 verifies keyframe splitting and ordered reconstruction. The coordinator and worker workflows below describe the later design.
 
 ## Coordinator and workers
 
@@ -9,6 +9,8 @@ The coordinator will own the task list, track availability and completion, and a
 MPI provides explicit process boundaries, ranks, and message passing, which make task assignment and completion visible for PDC experiments. Multi-machine execution can be evaluated later with explicit decisions about access to media and output paths.
 
 ## Segment lifecycle and reconstruction
+
+The Phase 3 round trip assigns each video-only segment a stable index and a duration based on its track time base. It verifies each segment starts on a keyframe and decodes by itself. The merger orders segments by index and concatenates them using the recorded durations. It copies the source audio tracks once to keep their timeline intact across segment boundaries. It checks reconstructed packet content and order, presentation and decode timestamps, and packet durations to within one stream time-base tick. It also decodes the full output. This path verifies stream-copy reconstruction for H.264 MP4 inputs.
 
 Inspect the input, then establish a common segment manifest with stable IDs and ordered time boundaries. Segments must be independently decodable. Check keyframes and timestamps when designing boundaries, and use identical segment boundaries across policies.
 

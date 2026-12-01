@@ -4,7 +4,7 @@ Video transcoding can be CPU-intensive. Splitting a video into smaller jobs lets
 
 ## Current status
 
-Phase 1 provides environment checks and FFprobe-backed video inspection. Phase 2 adds a whole-video sequential transcoding baseline with output validation and a JSON timing report. Segmentation, merging, MPI execution, scheduling, and automated benchmarking are planned in later phases.
+Phase 1 provides environment checks and FFprobe-backed video inspection. Phase 2 adds a whole-video sequential transcoding baseline with output validation and a JSON timing report. Phase 3 adds keyframe-based segmentation and ordered reconstruction checks. MPI execution, scheduling, and automated benchmarking are planned in later phases.
 
 ## Planned architecture
 
@@ -62,6 +62,17 @@ python -m src.sequential data/input/benchmark.mp4 output/benchmark-720p.mp4 \
 These are the default encoding settings. The transcoder scales to the selected even height and derives an even width while preserving display aspect ratio. It preserves video frame timing, encodes H.264 with `yuv420p`, and converts all audio streams to AAC at 128 kbps per stream. Thread settings apply per FFmpeg stage or stream, so one sequential process can use multiple CPU threads. Output and report paths must be new files.
 
 The CLI checks output metadata and decodes the full output before publishing it. The JSON report includes the settings, input and output metadata, FFmpeg version, transcoding wall time, and end-to-end wall time. End-to-end time includes input inspection, setup, encoding, validation, and output publication. Tool version discovery and JSON reporting are outside the timed interval. Use this whole-video result to establish baseline behavior. The later scheduling comparison will use equivalent sequential and MPI segment workloads.
+
+## Verify segmentation and reconstruction
+
+```sh
+python -m src.segmented data/input/benchmark.mp4 output/benchmark-reconstructed.mp4 \
+    --segment-seconds 60 --threads 2
+```
+
+This round trip takes a local MP4 with H.264 video. It copies the first non-cover video track into independently decodable segments at existing keyframes. Segment length is a target. The actual boundary depends on the source keyframes. It joins the video segments in order and copies all original audio tracks with their timestamps. The command prints segment durations and deletes the temporary segments after the run.
+
+Before publishing the reconstructed MP4, the program compares packet counts, payloads, and timestamps for the selected video and every audio track, then checks that FFmpeg can decode the entire result. Inputs whose keyframe structure or timing prevents faithful reconstruction produce an error. This round trip validates the split and merge; Phase 2 remains the whole-video encoding run.
 
 ## Test
 

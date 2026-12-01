@@ -33,7 +33,8 @@ class EncodingSettings:
             raise ValueError("Thread count must be positive.")
 
 
-def _ffmpeg(*args: str) -> str:
+def run_ffmpeg(*args: str) -> str:
+    """Run FFmpeg with checked status and return its standard output."""
     try:
         result = subprocess.run(
             ["ffmpeg", *args], check=True, capture_output=True,
@@ -49,13 +50,13 @@ def _ffmpeg(*args: str) -> str:
 
 def ffmpeg_version() -> str:
     """Return the build's version line for experiment records."""
-    return _ffmpeg("-version").splitlines()[0]
+    return run_ffmpeg("-version").splitlines()[0]
 
 
 def transcode_video(source: Path, destination: Path, settings: EncodingSettings) -> None:
     """Encode one video stream and all audio streams to a new MP4 file."""
     threads = str(settings.threads)
-    _ffmpeg(
+    run_ffmpeg(
         "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror", "-n",
         "-filter_threads", threads, "-threads", threads, "-i", str(source),
         "-map", "0:V:0", "-map", "0:a?",
@@ -69,7 +70,7 @@ def transcode_video(source: Path, destination: Path, settings: EncodingSettings)
 
 def verify_decodable(path: Path, threads: int) -> None:
     """Decode the entire output and fail on decoding errors."""
-    _ffmpeg(
+    run_ffmpeg(
         "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror",
         "-threads", str(threads), "-i", str(path),
         "-map", "0:V:0", "-map", "0:a?", "-f", "null", "-",
