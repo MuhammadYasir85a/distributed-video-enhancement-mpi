@@ -33,8 +33,8 @@ class EncodingSettings:
             raise ValueError("Thread count must be positive.")
 
 
-def run_ffmpeg(*args: str) -> str:
-    """Run FFmpeg with checked status and return its standard output."""
+def run_ffmpeg(*args: str, include_stderr: bool = False) -> str:
+    """Run FFmpeg, optionally including its diagnostic log in the result."""
     try:
         result = subprocess.run(
             ["ffmpeg", *args], check=True, capture_output=True,
@@ -45,7 +45,7 @@ def run_ffmpeg(*args: str) -> str:
         raise TranscodeError(f"FFmpeg failed: {detail}") from exc
     except OSError as exc:
         raise TranscodeError(f"Could not run FFmpeg: {exc}") from exc
-    return result.stdout
+    return result.stdout + "\n" + result.stderr if include_stderr else result.stdout
 
 
 def ffmpeg_version() -> str:
@@ -53,19 +53,38 @@ def ffmpeg_version() -> str:
     return run_ffmpeg("-version").splitlines()[0]
 
 
-def transcode_video(source: Path, destination: Path, settings: EncodingSettings) -> None:
-    """Encode one video stream and all audio streams to a new MP4 file."""
+def scale_filter(width: int | None, height: int, pixel_format: str) -> str:
+    """Use one scale and format recipe for encoding and reference preparation."""
+    return f"scale={-2 if width is None else width}:{height},format={pixel_format}"
+
+
+def build_transcode_args(
+    source: Path, destination: Path, settings: EncodingSettings, *,
+    width: int | None = None, codec: str = "libx264", pixel_format: str = "yuv420p",
+    gop: int | None = None, audio_policy: str = "aac",
+) -> list[str]:
+    """Build MP4 encoding arguments relative to the FFmpeg executable."""
     threads = str(settings.threads)
-    run_ffmpeg(
+    audio = (
+        ["-map", "0:a?", "-c:a", "aac", "-b:a", "128k", "-threads:a", threads]
+        if audio_policy == "aac" else ["-an"]
+    )
+    keyframes = [] if gop is None else ["-g", str(gop)]
+    return [
         "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror", "-n",
         "-filter_threads", threads, "-threads", threads, "-i", str(source),
-        "-map", "0:V:0", "-map", "0:a?",
-        "-vf", f"scale=-2:{settings.height}", "-fps_mode", "passthrough",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", settings.preset,
+        "-map", "0:V:0", *audio,
+        "-vf", scale_filter(width, settings.height, pixel_format), "-fps_mode", "passthrough",
+        "-c:v", codec, "-pix_fmt", pixel_format, "-preset", settings.preset,
         "-crf", str(settings.crf), "-threads:v", threads,
-        "-c:a", "aac", "-b:a", "128k", "-threads:a", threads,
+        *keyframes,
         "-map_chapters", "-1", "-f", "mp4", str(destination),
-    )
+    ]
+
+
+def transcode_video(source: Path, destination: Path, settings: EncodingSettings) -> None:
+    """Encode one video stream and all audio streams to a new MP4 file."""
+    run_ffmpeg(*build_transcode_args(source, destination, settings))
 
 
 def verify_decodable(path: Path, threads: int) -> None:

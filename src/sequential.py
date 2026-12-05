@@ -16,13 +16,16 @@ from src.core.transcoder import (
 from src.core.video_info import VideoInfo, VideoInspectionError, inspect_video
 
 
-def validate_output(source: VideoInfo, output: VideoInfo, settings: EncodingSettings) -> None:
+def validate_output(
+    source: VideoInfo, output: VideoInfo, settings: EncodingSettings, *, audio_policy: str = "aac",
+) -> None:
     """Check metadata invariants before a full decode."""
     if (output.file_size_bytes <= 0 or output.height != settings.height
             or output.width is None or output.width < 2 or output.width % 2
             or output.video_codec != "h264" or output.pixel_format != "yuv420p"):
         raise TranscodeError("Output is empty or does not match the expected video encoding.")
-    if (output.audio_stream_count != source.audio_stream_count
+    expected_audio_count = source.audio_stream_count if audio_policy == "aac" else 0
+    if (output.audio_stream_count != expected_audio_count
             or (output.audio_stream_count and output.audio_codec != "aac")):
         raise TranscodeError("Output audio does not match the expected stream count or codec.")
     if output.duration_seconds is None or output.duration_seconds <= 0:

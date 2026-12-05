@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance dashboard · Quality-aware MPI video transcoding</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #13233a;
+  --muted: #506176;
+  --line: #d8e2ed;
+  --canvas: #eef3f8;
+  --white: #fff;
+  --nav: #101f33;
+  --blue: #275ac5;
+  --teal: #087f72;
+  --neutral: #62748f;
+  --violet: #6b47a5;
+  --amber: #a95a18;
+  --navy: #152c51;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.55; }
+a { color: #1f4eaa; text-underline-offset: .2em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid #3273e6; outline-offset: .2rem; }
+p, h1, h2, h3, figure { margin: 0; }
+h2 { font-size: clamp(1.55rem, 2.5vw, 2rem); letter-spacing: -.035em; line-height: 1.15; }
+h3 { font-size: 1.12rem; letter-spacing: -.02em; line-height: 1.25; }
+.skip { position: absolute; inset: .5rem auto auto .5rem; transform: translateY(-160%); padding: .45rem .8rem; background: white; z-index: 3; }
+.skip:focus { transform: translateY(0); }
+.shell { display: grid; grid-template-columns: 14rem minmax(0, 1fr); min-height: 100vh; }
+.rail { background: var(--nav); color: #d5e3f2; position: sticky; top: 0; height: 100vh; overflow: auto; padding: 2rem 1.25rem; }
+.brand { color: white; font-size: 1.08rem; font-weight: 760; letter-spacing: -.02em; line-height: 1.3; }
+.brand span { display: block; color: #9fb8d3; font-size: .88rem; font-weight: 450; margin: .25rem 0 1.7rem; }
+.rail nav { display: grid; gap: .3rem; }
+.rail nav a { color: #d5e3f2; font-size: .92rem; text-decoration: none; padding: .48rem .68rem; border-radius: .45rem; }
+.rail nav a:hover, .rail nav a:focus-visible { color: white; background: #243a55; }
+main { width: 100%; max-width: 91rem; margin: 0 auto; padding: clamp(1.15rem, 3vw, 3rem); }
+section { scroll-margin-top: 1.2rem; margin-top: clamp(2.5rem, 5vw, 4.1rem); }
+section > h2 { margin-bottom: .5rem; }
+.section-note, .context { color: var(--muted); margin-bottom: 1rem; }
+.context { font-size: .95rem; }
+.hero {
+  color: #f6faff;
+  padding: clamp(1.3rem, 4vw, 3.2rem);
+  border-radius: 1.15rem;
+  background: radial-gradient(ellipse at right top, #1e526d 0%, transparent 60%), linear-gradient(135deg, #122741, #132e4d);
+}
+.eyebrow { font-size: .88rem; letter-spacing: .09em; text-transform: uppercase; color: #b9d9f4; font-weight: 700; }
+.hero h1 { font-size: clamp(2.15rem, 5vw, 4.35rem); line-height: .99; letter-spacing: -.065em; margin: .65rem 0 .9rem; text-wrap: balance; }
+.hero p { color: #d4e4f3; max-width: 60ch; }
+.hero > p:last-of-type { margin-top: 1.25rem; font-weight: 650; }
+.kpi-grid, .chart-grid { display: grid; gap: 1rem; }
+.kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .8rem 0 1rem; }
+.chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
+.scaling, .table-scroll + .table-scroll { margin-bottom: 1rem; }
+.callout + .surface, .callout + .empty { margin-top: 1rem; }
+.kpi { border: 1px solid var(--line); background: #fff; border-radius: .75rem; padding: .8rem 1rem; font-variant-numeric: tabular-nums; }
+.kpi strong { display: block; font-size: clamp(1.25rem, 2.5vw, 1.9rem); letter-spacing: -.045em; }
+.kpi span { color: var(--muted); font-size: .9rem; }
+.hero .kpi-grid { margin: .7rem 0 0; }
+.hero .kpi { background: #ffffff0c; border-color: #8cc4ec36; }
+.hero .kpi span { color: #d0dfef; }
+.milestones { list-style: none; display: flex; flex-wrap: wrap; gap: .55rem; margin: 1.15rem 0 0; padding: 0; }
+.milestones li { padding: .28rem .65rem; border: 1px solid #b6cbdc; border-radius: .4rem; font-size: .89rem; }
+.surface, .run-panel { border: 1px solid var(--line); border-radius: .85rem; background: var(--white); }
+.panel, .chart, .timeline { padding: clamp(.85rem, 2vw, 1.25rem); }
+.panel h3, figure h3 { margin-bottom: 1rem; }
+.chart figcaption, .timeline figcaption, .note, .source { color: var(--muted); font-size: .9rem; margin-top: .9rem; }
+.note { max-width: 96ch; }
+.source { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; overflow-wrap: anywhere; }
+.bars { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(4rem, 1.6fr) auto; gap: .6rem .55rem; align-items: center; }
+.bar-row { display: contents; font-size: .88rem; }
+.bar-row strong { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.track, .lane { background: repeating-linear-gradient(to right, #e1e8f1 0px 1px, transparent 1px 25%), #f3f6fb; }
+.track { height: .73rem; }
+.track i, .stage-stack i { display: block; height: 100%; }
+.neutral { background: var(--neutral); }
+.blue { background: var(--blue); }
+.teal { background: var(--teal); }
+.navy { background: var(--navy); }
+.violet { background: var(--violet); }
+.amber { background: var(--amber); }
+.axis, .timeline-axis { font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; color: var(--muted); font-size: .81rem; }
+.axis { grid-column: 2; }
+.run-panel { margin-bottom: .85rem; }
+.run-panel summary { padding: .8rem 1rem; font-weight: 680; cursor: pointer; }
+.run-panel summary .status { margin-left: .6rem; color: #086659; font-weight: 600; font-size: .87rem; }
+.run-body { padding: 0 1rem 1rem; }
+.run-body > figure { margin-bottom: .8rem; }
+.lane-row { display: grid; grid-template-columns: 3.8rem minmax(0, 1fr); align-items: center; margin-bottom: .55rem; gap: .4rem; font-size: .89rem; }
+.lane { height: 2rem; position: relative; }
+.band { position: absolute; inset-block: .18rem; display: grid; place-items: center; overflow: hidden; color: white; font-weight: 650; font-size: .85rem; border-radius: .2rem; }
+.timeline-axis { margin-left: 4.2rem; }
+.table-scroll { max-width: 100%; overflow: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .91rem; font-variant-numeric: tabular-nums; }
+thead { background: #eaf0f7; }
+th, td { padding: .62rem .65rem; border-bottom: 1px solid #e0e8f2; white-space: nowrap; }
+tbody th { font-weight: 650; }
+tbody tr:nth-child(even) { background: #f7f9fc; }
+.stage-stack { display: flex; height: 1.45rem; overflow: hidden; border-radius: .24rem; background: #eef3f8; }
+.stage-list { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1.5rem; }
+.stage-list li { display: grid; grid-template-columns: .7rem 1fr auto; align-items: center; gap: .5rem; font-variant-numeric: tabular-nums; font-size: .93rem; }
+.stage-list i { width: .62rem; height: .62rem; border-radius: 2px; }
+.callout { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1rem; background: #e1eff1; border-left: 4px solid var(--teal); border-radius: .45rem; padding: 1rem; }
+.callout > strong { font-size: clamp(1.5rem, 5vw, 2.8rem); color: #086659; letter-spacing: -.05em; line-height: 1; }
+.callout p { margin-top: .35rem; }
+.empty { padding: 1rem; border: 1px dashed #bdccde; border-radius: .75rem; color: var(--muted); }
+footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+.notices { overflow-wrap: anywhere; }
+@media (max-width: 69rem) {
+  .shell { grid-template-columns: 11rem minmax(0, 1fr); }
+  .chart-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 46rem) {
+  .shell { display: block; }
+  .rail { position: static; height: auto; padding: 1rem; }
+  .brand span { display: inline; margin: 0 .5rem; }
+  .rail nav { display: flex; flex-wrap: wrap; gap: .15rem; margin-top: .6rem; }
+  .rail nav a { padding: .3rem .5rem; }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .stage-list { grid-template-columns: 1fr; }
+  .callout { grid-template-columns: 1fr; }
+}
+@media print {
+  .shell { display: block; }
+  .rail { display: none; }
+  main { padding: 0; }
+  .hero { color: var(--ink); background: white; }
+  .hero p, .hero .kpi span { color: var(--muted); }
+  table { font-size: .78rem; }
+  figure, .callout, .kpi { break-inside: avoid; }
+  * { print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to results</a>
+<div class="shell">
+  <aside class="rail">
+    <p class="brand">Video Transcoding <span>PDC performance dashboard</span></p>
+    <nav aria-label="Dashboard sections">
+      <a href="#overview">Overview</a>
+      <a href="#mpi">MPI performance</a>
+      <a href="#workers">Worker activity</a>
+      <a href="#compression">Compression</a>
+      <a href="#full">Full 4K baseline</a>
+      <a href="#bottleneck">Bottleneck</a>
+      <a href="#scheduling">Scheduling</a>
+      <a href="#validation">Validation</a>
+    </nav>
+  </aside>
+  <main id="main">
+    <header class="hero" id="overview">
+      <p class="eyebrow">Parallel &amp; Distributed Computing</p>
+      <h1>Quality-aware MPI video transcoding</h1>
+      <p>Split a video at keyframes, transcode its segments, then merge and validate the result. Compare sequential execution with local MPI workers on the same input.</p>
+      <p>$cohort</p>
+      <div class="kpi-grid">$hero</div>
+    </header>
+    <ul class="milestones" aria-label="Completed project milestones">
+      <li>Video inspection</li><li>Sequential transcoding</li><li>Keyframe segmentation</li><li>Compression &amp; quality checks</li><li>4K reference integration</li><li>Four MPI scheduling policies</li>
+    </ul>
+    <section id="mpi" aria-labelledby="mpi-title">
+      <h2 id="mpi-title">Sequential vs. MPI</h2>
+      <p class="section-note">Each comparison matches inputs, segment cuts, encoding settings, and validation profile.</p>
+      $comparisons
+    </section>
+    <section id="workers" aria-labelledby="workers-title">
+      <h2 id="workers-title">Worker activity</h2>
+      <p class="section-note">Rank 0 coordinates. Worker ranks encode their assigned segments.</p>
+      $worker_runs
+    </section>
+    <section id="compression" aria-labelledby="compression-title">
+      <h2 id="compression-title">Compression and quality</h2>
+      <p class="section-note">PSNR and SSIM use a spatially matched 720p reference. They measure compression at the target resolution and exclude detail lost from downscaling.</p>
+      $compression
+    </section>
+    <section id="full" aria-labelledby="full-title">
+      <h2 id="full-title">Full 4K reference baseline</h2>
+      <p class="section-note">This is a separate sequential workload. Its timings are independent of the short-sample MPI speedups.</p>
+      $full
+    </section>
+    <section id="bottleneck" aria-labelledby="bottleneck-title">
+      <h2 id="bottleneck-title">Bottleneck analysis</h2>
+      $bottleneck
+      $optimization
+    </section>
+    <section id="scheduling" aria-labelledby="scheduling-title">
+      <h2 id="scheduling-title">Scheduling comparison</h2>
+      <p class="section-note">Policy evidence from the reports. A ranking needs measurements across policies under equivalent conditions.</p>
+      <div class="surface panel">$scheduling</div>
+    </section>
+    <section id="validation" aria-labelledby="validation-title">
+      <h2 id="validation-title">Validation and report sources</h2>
+      <p class="section-note">Strict verification includes decoded video timing and full decoding. Fast results report packet and stream checks only. Quality time, PSNR, and SSIM are unavailable when quality scoring was skipped.</p>
+      <div class="surface panel">$validation $notices</div>
+    </section>
+    <footer>$inventory · Snapshot built from local reports</footer>
+  </main>
+</div>
+</body>
+</html>

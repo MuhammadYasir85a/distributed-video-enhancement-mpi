@@ -235,3 +235,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local videos and experiment results
+data/input/*
+output/*
+results/*
+!data/input/.gitkeep
+!output/.gitkeep
+!results/.gitkeep
+
+# Local videos and experiment results
+data/input/*
+output/*
+results/*
+!data/input/.gitkeep
+!output/.gitkeep
+!results/.gitkeep

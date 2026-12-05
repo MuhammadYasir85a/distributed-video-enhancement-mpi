@@ -6,11 +6,21 @@ import stat
 import subprocess
 from dataclasses import dataclass
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
 
 
 class VideoInspectionError(Exception):
     """A file or its FFprobe metadata could not be inspected."""
+
+
+def file_sha256(path: Path) -> str:
+    """Identify the exact input bytes without loading the whole video into memory."""
+    digest = sha256()
+    with path.open("rb") as file:
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
